@@ -16,6 +16,7 @@ import { ledgerAsActivity } from '@/lib/payments/ledger'
 import { linkForRequest, payLinkPath } from '@/lib/payments/links'
 import { buildReceipts, saveMerchantName, useMerchantName } from '@/lib/payments/receipts'
 import { createRequest, statusOf, useRequests } from '@/lib/payments/requests'
+import { Link } from '@/lib/router'
 import { getArcClient } from '@/lib/rpc'
 import { checkAmount } from '@/lib/validate'
 
@@ -108,7 +109,7 @@ function MerchantContent({ owner }: { owner: Address }) {
     } catch {
       head = undefined
     }
-    const created = createRequest(owner, 'request', { amount, description: what || 'Sale', expiresInDays: 1 }, head)
+    const created = createRequest(owner, 'request', { amount, description: what || 'Sale', expiresInDays: 1 }, head, { channel: 'qr' })
     setStarting(false)
     if (!created.ok) return toast.error(created.message)
     setDisplay({ requestId: created.request.id, link: `${base}${payLinkPath(linkForRequest(created.request, name))}` })
@@ -165,7 +166,12 @@ function MerchantContent({ owner }: { owner: Address }) {
       <SyncStatus sync={data.sync} />
 
       <Card className="!p-4 sm:!p-5">
-        <h2 className="display mb-1 text-lg font-semibold">Recent verified payments</h2>
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <h2 className="display text-lg font-semibold">Recent verified payments</h2>
+          <Link to={MODULES.reconcile.path} className="text-xs font-semibold text-accent-hover hover:underline">
+            Reconcile &amp; refund
+          </Link>
+        </div>
         {data.activity.isLoading ? (
           <div className="space-y-3 py-3">
             <Skeleton className="h-12 w-full" />

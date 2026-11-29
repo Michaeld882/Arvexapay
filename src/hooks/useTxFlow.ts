@@ -60,6 +60,8 @@ function crashedReport(err: unknown): GuardianReport {
 interface TxFlowOptions {
   /** Called once after a transaction is confirmed and its onchain events are verified. */
   onSuccess?: (plan: TxPlan, hash: Hex) => void
+  /** Called once, as soon as the wallet has submitted the transaction and returned its real hash (before it is confirmed). */
+  onSubmitted?: (plan: TxPlan, hash: Hex) => void
 }
 
 export function useTxFlow(options: TxFlowOptions = {}) {
@@ -77,8 +79,10 @@ export function useTxFlow(options: TxFlowOptions = {}) {
   // Synchronous lock: blocks double clicks and duplicate submissions before React re-renders.
   const lock = useRef(false)
   const onSuccessRef = useRef(options.onSuccess)
+  const onSubmittedRef = useRef(options.onSubmitted)
   useEffect(() => {
     onSuccessRef.current = options.onSuccess
+    onSubmittedRef.current = options.onSubmitted
   })
 
   /** Reads the chain and simulates the exact transaction. Sends nothing, opens no wallet prompt. */
@@ -214,6 +218,7 @@ export function useTxFlow(options: TxFlowOptions = {}) {
           : await sendTransactionAsync({ to: call.to, data: call.data, value: call.value, chainId: ARC_CHAIN_ID })
       hashRef.current = hash
       updateSubmission(address, submission.id, { state: 'SUBMITTED', hash })
+      onSubmittedRef.current?.(plan, hash)
       upsertLocalTx(address, {
         hash,
         kind: plan.kind,

@@ -10,6 +10,7 @@ Built with [Arc Studio](https://studio.arc.io)
 - Optional note and category on each payment, saved on your device with the transaction hash (never sent onchain)
 - Live four-step status for every transaction: Preparing, Confirming, Submitted, Confirmed
 - ScanFlow: scan a wallet or payment QR code with your camera, a photo, or by pasting it, then review the payment before you confirm
+- Reconciliation: every payment you received (QR sales, payment links, invoices, transfers) with transaction ID, amount, date, method and status, plus a simple refund flow and CSV export
 - API Payments (x402): pay a web API that asks for USDC per request, signing with your wallet (separate from wallet-to-wallet payments)
 - Payment insights, a wallet activity timeline and a shareable payment profile on Receive, all from real onchain data
 - Payments hub: payment requests, shareable payment links, invoices, split bills, PayHub (full-screen QR), receipts, customer history, recurring reminders and contacts. A request, link, invoice or split share turns Paid only when the real USDC payment is found on Arc Mainnet

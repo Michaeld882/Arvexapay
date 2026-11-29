@@ -8,6 +8,7 @@ import { ReceiptCard } from '@/components/payments/ReceiptCard'
 import { sanitizeAmount } from '@/components/Inputs'
 import { CategoryBadge, CategoryChips } from '@/components/TxMetaEditor'
 import { Banner, Button, Card, ExplorerLink, cx } from '@/components/ui'
+import { Link } from '@/lib/router'
 import { ConnectGate } from '@/components/ConnectGate'
 import { DisabledHint } from '@/components/DisabledHint'
 import { usePaymentSync } from '@/hooks/usePayments'
@@ -208,6 +209,9 @@ function RequestCard({ owner, request, now, open, onToggle }: { owner: Address; 
               <p className="flex flex-wrap items-center gap-3 text-xs">
                 <span className="mono" title={request.paid.hash}>{shortHash(request.paid.hash)}</span>
                 <ExplorerLink hash={request.paid.hash} label="Explorer" />
+                <Link to={`${MODULES.reconcile.path}?tx=${request.paid.hash}`} className="font-semibold text-accent-hover hover:underline">
+                  Reconcile or refund
+                </Link>
               </p>
               <Button variant="secondary" className="min-h-10" onClick={() => setShowReceipt((value) => !value)} aria-expanded={showReceipt}>
                 {showReceipt ? 'Hide receipt' : 'View receipt'}

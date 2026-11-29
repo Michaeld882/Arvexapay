@@ -23,6 +23,7 @@ export const PAGE_LOADERS: Record<string, Loader> = {
   '/payments/invoices': () => import('@/pages/payments/Invoices'),
   '/payments/split': () => import('@/pages/payments/Split'),
   '/payments/merchant': () => import('@/pages/payments/Merchant'),
+  '/payments/reconcile': () => import('@/pages/payments/Reconcile'),
   '/payments/receipts': () => import('@/pages/payments/Receipts'),
   '/payments/customers': () => import('@/pages/payments/Customers'),
   '/payments/reminders': () => import('@/pages/payments/Reminders'),

@@ -10,6 +10,8 @@ import { checkAmount, checkRecipient } from '@/lib/validate'
  */
 export type RequestKind = 'request' | 'link' | 'invoice' | 'split'
 export type RequestStatus = 'pending' | 'paid' | 'expired' | 'cancelled'
+/** How a request reached the customer. 'qr' is a sale started from PayHub's full-screen QR. */
+export type RequestChannel = 'qr'
 
 export interface PaidInfo {
   hash: Hex
@@ -45,6 +47,7 @@ export interface PaymentRequest {
   /** Highest block already searched for a matching payment, so each poll only reads new blocks. */
   scannedTo?: string
   category?: Category
+  channel?: RequestChannel
   splitId?: string
   participantName?: string
 }
@@ -99,6 +102,7 @@ function sanitize(raw: unknown): PaymentRequest[] {
       paid: sanitizePaid(entry.paid),
       scannedTo: block(entry.scannedTo),
       category: isCategory(entry.category) ? entry.category : undefined,
+      channel: entry.channel === 'qr' ? 'qr' : undefined,
       splitId: text(entry.splitId, 32),
       participantName: text(entry.participantName, 40),
     })
