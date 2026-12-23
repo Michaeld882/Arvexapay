@@ -11,6 +11,7 @@ Built with [Arc Studio](https://studio.arc.io)
 - Live four-step status for every transaction: Preparing, Confirming, Submitted, Confirmed
 - ScanFlow: scan a wallet or payment QR code with your camera, a photo, or by pasting it, then review the payment before you confirm
 - Reconciliation: every payment you received (QR sales, payment links, invoices, transfers) with transaction ID, amount, date, method and status, plus a simple refund flow and CSV export
+- Arc Street Racing (`/racing`): a 3D arcade racing game for phones and desktop, with a garage and upgrades. It uses no wallet and makes no transactions
 - API Payments (x402): pay a web API that asks for USDC per request, signing with your wallet (separate from wallet-to-wallet payments)
 - Payment insights, a wallet activity timeline and a shareable payment profile on Receive, all from real onchain data
 - Payments hub: payment requests, shareable payment links, invoices, split bills, PayHub (full-screen QR), receipts, customer history, recurring reminders and contacts. A request, link, invoice or split share turns Paid only when the real USDC payment is found on Arc Mainnet

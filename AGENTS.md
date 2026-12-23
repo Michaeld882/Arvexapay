@@ -102,3 +102,6 @@ bun run dev
 - The intro preloads the Dashboard code and warms the other screens while it is read, so the Dashboard opens the moment the wallet connects.
 - Entrance animations are short with a capped stagger (`.rise`, `.slide-in`, `.page-in` in `index.css`); the looping card glow is off on phones.
 - Each Dashboard section loads on its own: balance, overview, recent activity and insights have their own skeleton, a `SlowHint` retry after 6s, and an error with Try again that does not affect the others. `useActivity().failed` is true when the history could not be read at all; totals then show "unavailable", never zeros. The activity query does not stack retries on top of the scan's own.
+
+## Deployed contract
+- Arvexa vault on Arc Mainnet: 0x1e7491f0ca7571B982E70CE8D9e996D26154F1cd (set as VITE_ARVEXA_CONTRACT_ADDRESS in .env; deployed by the owner, not by Arc Studio). Owner 0xFbC1Fa8CB6Af86ea61FA003D6b5434E8669A56B2. `bun run verify:deployment` passes.

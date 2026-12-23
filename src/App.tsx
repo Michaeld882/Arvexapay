@@ -9,6 +9,8 @@ import { ensureBackStack, navigate, useRoute } from '@/lib/router'
 
 const PAGES: Record<string, LazyExoticComponent<ComponentType>> = Object.fromEntries(Object.entries(PAGE_LOADERS).map(([path, load]) => [path, lazy(load)]))
 const Pay = PAGES['/pay']
+/** Arc Street Racing is a separate full-screen game. It is not a wallet screen, so it is kept out of the page list and never preloaded. */
+const RacingGame = lazy(() => import('@/game/ui/GameApp'))
 
 /** Shown only while a screen's code is still downloading: the Back button works at once, and the layout is already in place. */
 function PageFallback({ route }: { route: string }) {
@@ -90,6 +92,13 @@ function PublicPay() {
 export default function App() {
   const gate = useAppGate()
   const route = useRoute()
+  if (route === '/racing') {
+    return (
+      <Suspense fallback={<div role="status" className="fixed inset-0 z-[100] flex items-center justify-center bg-[#06141c] text-sm font-semibold text-white/70">Loading Arc Street Racing…</div>}>
+        <RacingGame />
+      </Suspense>
+    )
+  }
   // No exit animation and no loading screen between the intro and the app: the shell is on screen the moment the
   // wallet is connected, and each section then fills in on its own as its data arrives.
   if (gate === 'intro' && route === '/pay') return <PublicPay key="pay" />

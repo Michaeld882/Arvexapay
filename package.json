@@ -44,6 +44,7 @@
     "react-dom": "^18.3.1",
     "sonner": "^1.7.1",
     "tailwind-merge": "^2.6.0",
+    "three": "^0.187.0",
     "viem": "2.57.5",
     "wagmi": "^2.19.5"
   },
@@ -59,6 +60,7 @@
     "@types/node": "^24.0.0",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
+    "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
     "express": "^5.3.0",
