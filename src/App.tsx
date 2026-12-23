@@ -1,11 +1,12 @@
 import { Suspense, lazy, useDeferredValue, useEffect, type ComponentType, type LazyExoticComponent } from 'react'
 import { Layout } from '@/components/Layout'
 import { BackButton, Button, Card, PageHeader, Skeleton, cx } from '@/components/ui'
+import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { Onboarding } from '@/components/onboarding/Onboarding'
 import { useAppGate } from '@/lib/onboarding'
 import { LogoMark } from '@/components/Logo'
 import { PAGE_LOADERS, warmAllPages } from '@/lib/pages'
-import { ensureBackStack, navigate, useRoute } from '@/lib/router'
+import { ensureBackStack, navigate, replaceRoute, useRoute } from '@/lib/router'
 
 const PAGES: Record<string, LazyExoticComponent<ComponentType>> = Object.fromEntries(Object.entries(PAGE_LOADERS).map(([path, load]) => [path, lazy(load)]))
 const Pay = PAGES['/pay']
@@ -37,8 +38,12 @@ function NotFound() {
   )
 }
 
+/** Screens that no longer exist, and where an old bookmark or link now goes. */
+const MOVED_ROUTES: Record<string, string> = { '/deposit': '/receive', '/withdraw': '/send' }
+
 function MainApp() {
   const live = useRoute()
+  const movedTo = MOVED_ROUTES[live]
   // The screen you tapped is highlighted at once. The page itself switches as soon as its code is ready, and until
   // then the previous page stays on screen (dimmed, with a progress line) instead of dropping to a loading screen.
   const route = useDeferredValue(live)
@@ -46,21 +51,29 @@ function MainApp() {
   const Page = PAGES[route]
 
   useEffect(() => {
+    if (movedTo) replaceRoute(movedTo)
+  }, [movedTo])
+
+  useEffect(() => {
     ensureBackStack()
     warmAllPages()
   }, [])
+
+  if (movedTo) return null
 
   return (
     <Layout>
       {switching && <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-0.5 overflow-hidden"><div className="progress-bar h-full w-2/5 rounded-full bg-accent" /></div>}
       <div key={route} className={cx('page-in', switching && 'page-switching')}>
-        {Page ? (
-          <Suspense fallback={<PageFallback route={route} />}>
-            <Page />
-          </Suspense>
-        ) : (
-          <NotFound />
-        )}
+        <ErrorBoundary resetKey={route}>
+          {Page ? (
+            <Suspense fallback={<PageFallback route={route} />}>
+              <Page />
+            </Suspense>
+          ) : (
+            <NotFound />
+          )}
+        </ErrorBoundary>
       </div>
     </Layout>
   )
@@ -81,9 +94,11 @@ function PublicPay() {
         </div>
       </header>
       <main className="mx-auto max-w-xl px-4 py-6">
-        <Suspense fallback={<PageFallback route="/pay" />}>
-          <Pay />
-        </Suspense>
+        <ErrorBoundary>
+          <Suspense fallback={<PageFallback route="/pay" />}>
+            <Pay />
+          </Suspense>
+        </ErrorBoundary>
       </main>
     </div>
   )
@@ -94,9 +109,11 @@ export default function App() {
   const route = useRoute()
   if (route === '/racing') {
     return (
-      <Suspense fallback={<div role="status" className="fixed inset-0 z-[100] flex items-center justify-center bg-[#06141c] text-sm font-semibold text-white/70">Loading Arc Street Racing…</div>}>
-        <RacingGame />
-      </Suspense>
+      <ErrorBoundary>
+        <Suspense fallback={<div role="status" className="fixed inset-0 z-[100] flex items-center justify-center bg-[#06141c] text-sm font-semibold text-white/70">Loading Arc Street Racing…</div>}>
+          <RacingGame />
+        </Suspense>
+      </ErrorBoundary>
     )
   }
   // No exit animation and no loading screen between the intro and the app: the shell is on screen the moment the

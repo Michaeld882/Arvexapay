@@ -38,7 +38,7 @@ function ReviewBody({ flow, walletUsdc }: TxDialogProps) {
 
   const feeUsdc = fee.data?.feeUsdc
   // USDC that leaves the wallet in this transaction (gas is paid from the same USDC pool).
-  const outflow = plan.usdcOutflow ?? (plan.kind === 'send' || plan.kind === 'deposit' ? plan.amount : 0n)
+  const outflow = plan.usdcOutflow ?? (plan.kind === 'send' ? plan.amount : 0n)
   const spendsFromWallet = outflow > 0n
   const required = feeUsdc === undefined ? undefined : outflow + feeUsdc
   const short = walletUsdc !== undefined && required !== undefined && walletUsdc < required ? required - walletUsdc : 0n

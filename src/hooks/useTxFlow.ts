@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAccount, useSendTransaction, useWriteContract } from 'wagmi'
 import { getAccount } from 'wagmi/actions'
 import { useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
 import type { Hex } from 'viem'
 import { config } from '@/config'
 import { ARC_CHAIN_ID } from '@/chain'
@@ -75,6 +76,8 @@ export function useTxFlow(options: TxFlowOptions = {}) {
   const submissionRef = useRef<string | undefined>(undefined)
   const checkSeq = useRef(0)
   const planRef = useRef<TxPlan | null>(null)
+  /** The account the review was built for. A different account must never sign it. */
+  const ownerRef = useRef<string | undefined>(undefined)
   const hashRef = useRef<Hex | undefined>(undefined)
   // Synchronous lock: blocks double clicks and duplicate submissions before React re-renders.
   const lock = useRef(false)
@@ -106,17 +109,19 @@ export function useTxFlow(options: TxFlowOptions = {}) {
     (plan: TxPlan) => {
       if (lock.current) return
       planRef.current = plan
+      ownerRef.current = address?.toLowerCase()
       hashRef.current = undefined
       submissionRef.current = undefined
       setState({ phase: 'review', plan })
       void check(plan)
     },
-    [check],
+    [address, check],
   )
 
   const reset = useCallback(() => {
     if (lock.current) return
     planRef.current = null
+    ownerRef.current = undefined
     hashRef.current = undefined
     submissionRef.current = undefined
     checkSeq.current += 1
@@ -138,6 +143,16 @@ export function useTxFlow(options: TxFlowOptions = {}) {
     lastChain.current = walletChainId
     recheckGuardian()
   }, [walletChainId, recheckGuardian])
+
+  // The wallet account changed (or disconnected) while a review was open: the review was built for the old account,
+  // so it is closed instead of letting a different account sign it. A transaction already submitted keeps tracking.
+  useEffect(() => {
+    const owner = ownerRef.current
+    if (!owner || !planRef.current || hashRef.current || lock.current) return
+    if (address?.toLowerCase() === owner) return
+    reset()
+    toast.message('Your wallet account changed, so this review was closed. Start again with the account you want to use.')
+  }, [address, reset])
 
   const finalize = useCallback(
     async (hash: Hex, plan: TxPlan, owner: string) => {
@@ -191,7 +206,12 @@ export function useTxFlow(options: TxFlowOptions = {}) {
     let release: (() => void) | undefined
     try {
       if (!address) throw new AppError('wallet_unavailable', 'No connected account')
-      if (getAccount(config).chainId !== ARC_CHAIN_ID) throw new AppError('wrong_network')
+      const live = getAccount(config)
+      if (live.chainId !== ARC_CHAIN_ID) throw new AppError('wrong_network')
+      // The wallet can switch account between the last render and this click: refuse rather than sign as someone else.
+      if ((live.address && live.address.toLowerCase() !== address.toLowerCase()) || (ownerRef.current && ownerRef.current !== address.toLowerCase())) {
+        throw new AppError('wallet_unavailable', 'The wallet account changed since this review was opened')
+      }
       const acquired = txLock.tryAcquire(address, fingerprintOf(address, plan))
       if (!acquired.ok) {
         const message = acquired.reason === 'duplicate' ? 'This exact transaction is already being sent. Wait for it to finish.' : 'Another transaction from this wallet is waiting for your wallet. Finish or reject it first.'

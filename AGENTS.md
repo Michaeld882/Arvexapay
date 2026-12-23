@@ -6,7 +6,7 @@ Project memory for future agents and humans.
 
 ## What This App Does
 
-Arvexa is a USDC wallet and payments app on Arc Mainnet (chain 5042): dashboard, send, receive, swap (disabled until a provider is configured), deposit, withdraw (personal vault in `contracts/Arvexa.sol`), activity, settings. Real chain data only; no mock balances, hashes or swaps.
+Arvexa is a USDC wallet and payments app on Arc Mainnet (chain 5042): dashboard, send, receive, swap (disabled until a provider is configured), activity, settings. The personal vault (`contracts/Arvexa.sol`) was retired from the app: no Top Up or Cash Out screens, no vault balance. The contract stays deployed and untouched; its past records show read-only in Activity. Real chain data only; no mock balances, hashes or swaps.
 
 ## Tech Stack
 
@@ -22,7 +22,7 @@ Arvexa is a USDC wallet and payments app on Arc Mainnet (chain 5042): dashboard,
 - `src/swap-config.ts`: swap provider registry (empty on purpose).
 - `src/config.ts`: wagmi config (single transport: timeout, retries, batching).
 - `src/lib/`: errors (friendly messages), rpc (client, receipt wait), queryClient (retry rules), plan (tx plans and receipt verification), activity (log classification), validate, txLog.
-- `src/hooks/`: useTxFlow (state machine with duplicate-submit lock), useActivity (windowed log scans), useChainData, useBalances, useVault.
+- `src/hooks/`: useTxFlow (state machine with duplicate-submit lock), useActivity (windowed log scans), useChainData, useBalances.
 - `src/pages/`, `src/components/`: UI. Routing is in `src/lib/router.tsx`.
 - `docs/deployment.md`, `docs/security-review.md`.
 
@@ -50,7 +50,7 @@ None yet. Mainnet deployment is done by the user from their own wallet (see `doc
 - `cctp.ts`: native burn-and-mint into Arc (approve, burn, attestation, mint). Default mint is submitted by Circle's forwarding service. Transfers are saved per wallet and can be resumed after a reload; never re-run `bridge()` after a burn, use `retryTransfer`.
 - `locks.ts`: module-level locks, so only one Circle transfer or Gateway operation runs at a time even across page changes. `findUnsettledDuplicate` blocks a second burn of the same amount from the same chain while an earlier one is unfinished.
 - `arrival.ts`: reads Arc itself for proof of a mint. A transfer is `success` only after that proof; Circle saying done leaves it `confirming`, then `unconfirmed` if Arc does not show it. `verify.ts` + `bun run verify:circle` are the live configuration checks.
-- `gateway.ts`: unified balance (read-only by address), deposit, spend to Arc. Always shown separately from the wallet and vault balance.
+- `gateway.ts`: unified balance (read-only by address), deposit, spend to Arc. Always shown separately from the wallet balance.
 - `payments/`: rail interface. `arc-usdc` is active; `cpn` reports what it needs and has no `submit` until Circle grants access.
 - Pages: `/circle`, `/circle/bridge`, `/circle/gateway`. Circle transfers and Gateway moves need a real wallet signature, so they are not testable end to end in the sandbox.
 
@@ -69,7 +69,7 @@ bun run dev
 ## Notes (UI and RPC)
 - `PageHeader` always renders a Back button (`goBack()` in `src/lib/router.tsx`; falls back to the Dashboard when the page was opened directly).
 - The logo lives in `src/components/Logo.tsx` and `public/favicon.svg`.
-- Loading: vault balance and allowance reads start as soon as an address is configured (in parallel with the contract check) but are only shown once the contract is verified. The first activity scan publishes interim results after each window (`partial` pages) instead of blocking on all four. The USDC balance is one shared query (`useWalletUsdc`); do not add a second read of it.
+- Loading: the first activity scan publishes interim results after each window (`partial` pages) instead of blocking on all four. The USDC balance is one shared query (`useWalletUsdc`); do not add a second read of it.
 - `tests/logic.test.ts` and `tests/ui.test.tsx` still assume no swap provider is registered; those two tests fail since the Uniswap provider was added.
 - Activity scans 5,000-block windows paced at about one per second: the public RPC rate limits `eth_getLogs` faster than that (measured). Do not parallelize or speed this up without re-measuring.
 
@@ -105,3 +105,12 @@ bun run dev
 
 ## Deployed contract
 - Arvexa vault on Arc Mainnet: 0x1e7491f0ca7571B982E70CE8D9e996D26154F1cd (set as VITE_ARVEXA_CONTRACT_ADDRESS in .env; deployed by the owner, not by Arc Studio). Owner 0xFbC1Fa8CB6Af86ea61FA003D6b5434E8669A56B2. `bun run verify:deployment` passes.
+
+## Vault removal
+- Removed: Top Up and Cash Out screens and routes, vault balance and status banner, the Settings contract section, the vault plans, hooks and Guardian vault checks. `/deposit` redirects to Receive and `/withdraw` to Send.
+- Kept on purpose: `VITE_ARVEXA_CONTRACT_ADDRESS` (optional) so Activity can still read past vault events as read-only history, and so Send refuses to pay that contract directly. `src/lib/abi.ts` and `scripts/verify-arvexa.ts` remain for contract verification. The Guardian can still verify an old stored vault expectation.
+
+## Audit notes
+- Full audit report: `docs/audit.md`. Account changes close an open review (`useTxFlow` ownerRef); every screen is wrapped in `ErrorBoundary`; production builds never forward console or trace data to a parent frame; `public/vercel.json` sets frame and content-type headers.
+- Live checks: `tests/rpc-audit.test.ts`, `bun run test:rpc`, `verify:deployment`, `verify:circle`, `scripts/verify-swap.ts`.
+

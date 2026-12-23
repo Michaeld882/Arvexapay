@@ -92,7 +92,7 @@ describe('recovery of direct transactions after a reload', () => {
     expect(stateOf(id)).toBe('SUBMITTED')
   })
 
-  test('expectations come from the plan itself: a send, an approval and a vault top up each name their own result', () => {
+  test('expectations come from the plan itself: a send and an approval each name their own result', () => {
     const send = buildSendPlan(OWNER, RECIPIENT, AMOUNT)
     expect(expectationsFor(OWNER, send)).toEqual([{ type: 'erc20-transfer', token: USDC.address, from: OWNER, to: RECIPIENT, value: AMOUNT.toString() }])
     const items = expectationsFor(OWNER, { ...send, call: { type: 'contract', address: USDC.address, abi: erc20Abi, functionName: 'approve', args: [RECIPIENT, 5n] } })

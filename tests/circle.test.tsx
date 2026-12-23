@@ -178,14 +178,6 @@ describe('disabled buttons explain themselves', () => {
     fireEvent.change(screen.getByPlaceholderText('0x…'), { target: { value: '0x3333333333333333333333333333333333333333' } })
     await waitFor(() => expect(screen.getByTestId('disabled-reason').textContent).toBe('Enter an amount to continue.'))
   }, TIMEOUT * 2)
-
-  test('Withdraw explains what is missing, and the vault options stay hidden while no vault is configured', async () => {
-    await open('/withdraw')
-    mount()
-    expect(await screen.findByRole('button', { name: 'Review cash out' }, { timeout: TIMEOUT })).toBeTruthy()
-    expect(screen.getByTestId('disabled-reason').textContent).toBe('Enter a recipient address to continue.')
-    expect(screen.queryByText('Contract not configured')).toBeNull()
-  }, TIMEOUT * 2)
 })
 
 describe('circle pages', () => {

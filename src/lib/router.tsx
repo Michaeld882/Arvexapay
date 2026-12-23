@@ -68,6 +68,13 @@ export function navigate(to: string): void {
   window.scrollTo({ top: 0 })
 }
 
+/** Swaps the current history entry for another screen (used for old links that now point elsewhere). */
+export function replaceRoute(to: string): void {
+  preloadPage(to)
+  window.history.replaceState({ ...currentState(), arvexaDepth: historyDepth() }, '', to)
+  window.dispatchEvent(new Event(NAVIGATE_EVENT))
+}
+
 /**
  * Returns to the previous in-app screen. When the page was opened directly (no previous
  * in-app screen), it goes to the Dashboard instead of leaving the app.

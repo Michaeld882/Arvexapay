@@ -1,12 +1,11 @@
 import { erc20Abi, isAddressEqual, type Address, type Hex, type TransactionReceipt } from 'viem'
-import { ARVEXA_ADDRESS, USDC } from '@/chain'
-import { arvexaAbi } from '@/lib/abi'
+import { USDC } from '@/chain'
 import { AppError, classifyError, isTransientError } from '@/lib/errors'
 import type { PlannedCall, TxPlan } from '@/lib/plan'
 import { getArcClient } from '@/lib/rpc'
 import { estimateFee, type FeeEstimate } from '@/hooks/useFeeEstimate'
 import {
-  checkAllowance, checkAmountUnits, checkBalance, checkCalldata, checkChain, checkDecimals, checkFeeVsAmount, checkGas, checkPaused,
+  checkAllowance, checkAmountUnits, checkBalance, checkCalldata, checkChain, checkDecimals, checkFeeVsAmount, checkGas,
   checkPending, checkRecipientOf, checkTarget, checkWallet, fingerprintOf, skipped,
 } from '@/guardian/checks'
 import { dedupedRead, retryRead, type RetryOptions } from '@/guardian/retry'
@@ -28,8 +27,6 @@ export interface PreflightReads {
   tokenBalance(token: Address, account: Address): Promise<bigint>
   /** Throws when the swap provider is missing or its contracts do not check out against the live chain. */
   verifySwapProvider(): Promise<void>
-  vaultBalance(account: Address): Promise<bigint>
-  vaultPaused(): Promise<boolean>
   estimateFee(call: PlannedCall, account: Address): Promise<FeeEstimate>
   /** Runs the exact call as an eth_call from the account. Throws when it would revert. Sends nothing. */
   simulate(call: PlannedCall, account: Address): Promise<void>
@@ -68,8 +65,6 @@ export function chainReads(options: { fresh?: boolean; retry?: RetryOptions } = 
         if (!SWAP_PROVIDER) throw new AppError('swap_unavailable', 'No verified swap provider is configured')
         await SWAP_PROVIDER.verify()
       }, false),
-    vaultBalance: (account) => read(`guardian:vault:${account}`, SHORT, () => client().readContract({ address: ARVEXA_ADDRESS as Address, abi: arvexaAbi, functionName: 'balanceOf', args: [account] })),
-    vaultPaused: () => read('guardian:paused', SHORT, () => client().readContract({ address: ARVEXA_ADDRESS as Address, abi: arvexaAbi, functionName: 'paused' })),
     estimateFee: (call, account) => estimateFee(call, account, { fresh: options.fresh }),
     // The simulation is always fresh: it must reflect the chain now, never an earlier answer.
     simulate: async (call, account) => {
@@ -141,7 +136,6 @@ export async function runPreflight(input: PreflightInput, reads: PreflightReads 
   checks.push(checkWallet(account), checkChain(walletChainId), checkTarget(plan), checkAmountUnits(plan), checkCalldata(plan, now()), checkRecipientOf(plan, account))
   if (isSwapGuard(plan)) checks.push(...swapExtraChecks(plan, now()))
   const staticFailed = checks.some((check) => check.status === 'fail')
-  const fn = plan.call.type === 'contract' ? plan.call.functionName : undefined
 
   if (!account || staticFailed) {
     return finish(checks, false, readFailures, undefined, now())
@@ -149,16 +143,12 @@ export async function runPreflight(input: PreflightInput, reads: PreflightReads 
 
   // 2. Reads, in parallel. A read that fails is recorded; it never becomes a guess.
   const swapApproval = swapAllowanceTarget(plan)
-  const needsAllowance = !plan.guard && (fn === 'deposit' || fn === 'approve')
-  const vaultConfigured = Boolean(ARVEXA_ADDRESS)
   const spendToken = swapSpendToken(plan)
   const none = Promise.resolve<Settled<undefined>>({ ok: true, value: undefined })
-  const [decimals, wallet, allowance, vault, paused, fee, counts, tokenIn, provider] = await Promise.all([
+  const [decimals, wallet, allowance, fee, counts, tokenIn, provider] = await Promise.all([
     settle(reads.usdcDecimals()),
     settle(reads.usdcBalance(account)),
-    swapApproval ? settle(reads.erc20Allowance(swapApproval.token, account, swapApproval.spender)) : needsAllowance && ARVEXA_ADDRESS ? settle(reads.erc20Allowance(USDC.address, account, ARVEXA_ADDRESS)) : none,
-    plan.kind === 'withdraw' && vaultConfigured ? settle(reads.vaultBalance(account)) : Promise.resolve<Settled<undefined>>({ ok: true, value: undefined }),
-    fn === 'deposit' && vaultConfigured ? settle(reads.vaultPaused()) : Promise.resolve<Settled<undefined>>({ ok: true, value: undefined }),
+    swapApproval ? settle(reads.erc20Allowance(swapApproval.token, account, swapApproval.spender)) : none,
     settle(reads.estimateFee(plan.call, account)),
     settle(reads.txCounts(account)),
     spendToken && !isAddressEqual(spendToken, USDC.address) ? settle(reads.tokenBalance(spendToken, account)) : none,
@@ -167,8 +157,6 @@ export async function runPreflight(input: PreflightInput, reads: PreflightReads 
   const decimalsValue = noteRead('token decimals', decimals)
   const walletBalance = noteRead('USDC balance', wallet)
   const allowanceValue = noteRead('USDC approval', allowance)
-  const vaultBalance = noteRead('vault balance', vault)
-  const pausedValue = noteRead('vault status', paused)
   const counted = noteRead('pending transactions', counts)
   const tokenInBalance = noteRead('token balance', tokenIn)
   if (plan.guard) {
@@ -184,8 +172,7 @@ export async function runPreflight(input: PreflightInput, reads: PreflightReads 
 
   checks.push(
     checkDecimals(decimalsValue),
-    checkBalance(plan, walletBalance, vaultBalance, tokenInBalance),
-    checkPaused(plan, pausedValue),
+    checkBalance(plan, walletBalance, tokenInBalance),
     checkAllowance(plan, allowanceValue),
     checkGas(plan, walletBalance, feeUsdc),
     checkFeeVsAmount(plan, feeUsdc),

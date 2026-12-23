@@ -1,5 +1,4 @@
 import { erc20Abi, isAddressEqual, parseEventLogs, type Address, type TransactionReceipt } from 'viem'
-import { USDC } from '@/chain'
 import { arvexaAbi } from '@/lib/abi'
 import type { TxPlan } from '@/lib/plan'
 import { permit2Abi } from '@/lib/swapPlan'
@@ -13,6 +12,7 @@ export type Expectation =
   | { type: 'erc20-transfer'; token: Address; from?: Address; to?: Address; value: string; atLeast?: boolean }
   | { type: 'erc20-approval'; token: Address; owner: Address; spender: Address; value: string }
   | { type: 'permit2-approval'; permit2: Address; owner: Address; token: Address; spender: Address; value: string }
+  /** Legacy: written by older versions for vault transactions. New transactions never create it, but one still pending after an update can be verified. */
   | { type: 'vault-event'; event: 'Deposited' | 'Withdrawn'; vault: Address; account: Address; to?: Address; value: string }
 
 const sameAddress = (a: Address, b: Address): boolean => isAddressEqual(a, b)
@@ -37,16 +37,6 @@ export function expectationsFor(owner: Address, plan: TxPlan): Expectation[] | u
         return [{ type: 'permit2-approval', permit2: call.address, owner, token: args[0] as Address, spender: args[1] as Address, value: String(args[2]) }]
       }
       return [{ type: 'erc20-approval', token: call.address, owner, spender: args[0] as Address, value: String(args[1]) }]
-    case 'deposit':
-      return [
-        { type: 'erc20-transfer', token: USDC.address, from: owner, to: call.address, value: String(args[0]) },
-        { type: 'vault-event', event: 'Deposited', vault: call.address, account: owner, value: String(args[0]) },
-      ]
-    case 'withdraw':
-      return [
-        { type: 'erc20-transfer', token: USDC.address, from: call.address, to: args[0] as Address, value: String(args[1]) },
-        { type: 'vault-event', event: 'Withdrawn', vault: call.address, account: owner, to: args[0] as Address, value: String(args[1]) },
-      ]
     default:
       return undefined
   }

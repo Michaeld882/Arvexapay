@@ -30,7 +30,7 @@ export type AddressCheck =
   | { ok: false; empty: boolean; message: string }
 
 export interface AddressRules {
-  /** Block sending to the Arvexa vault directly (that would not credit a deposit). */
+  /** Block sending to the retired Arvexa vault contract (USDC sent to it directly is uncredited and unrecoverable). */
   blockVault?: boolean
 }
 
@@ -49,7 +49,7 @@ export function checkRecipient(input: string, rules: AddressRules = { blockVault
     return { ok: false, empty: false, message: 'That is the USDC token contract, not a wallet. Funds sent there would be lost.' }
   }
   if (rules.blockVault && ARVEXA_ADDRESS && isAddressEqual(address, ARVEXA_ADDRESS)) {
-    return { ok: false, empty: false, message: 'That is the Arvexa vault. Use Top Up to add funds to it.' }
+    return { ok: false, empty: false, message: 'That is the retired Arvexa vault contract. USDC sent to it directly is not credited and cannot be recovered.' }
   }
   return { ok: true, address }
 }

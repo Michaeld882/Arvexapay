@@ -1,6 +1,6 @@
 # Arvexa
 
-A USDC wallet and payments app for Arc Mainnet. Connect a browser wallet to see your balance, send and receive USDC, keep USDC in a personal vault, withdraw it, and review your onchain activity. Everything shown comes from the real chain; nothing is simulated.
+A USDC wallet and payments app for Arc Mainnet. Connect a browser wallet to see your balance, send and receive USDC, pay and get paid with requests, links and QR codes, and review your onchain activity. Everything shown comes from the real chain; nothing is simulated.
 
 Built with [Arc Studio](https://studio.arc.io)
 
@@ -18,9 +18,9 @@ Built with [Arc Studio](https://studio.arc.io)
 - Public pay page: opening a payment link shows the details and lets the payer connect and pay
 - Dashboard order: balance, quick actions, payment overview, pending requests and upcoming payments, recent activity, insights
 - One animated intro screen for every disconnected visitor: what Arc is and how the main payment features work, with the Connect Wallet button on it. Connecting opens the wallet modal and goes straight into the app
-- Dashboard with wallet balance, vault balance, quick actions and recent transactions
-- Send, Receive (address and QR code), Top Up, Cash Out and Activity
-- Circle Integration area: USDC on Arc status, native CCTP bridging into Arc from other chains, a Gateway unified USDC balance (kept separate from wallet and vault balances), and payment rails with payment tracking
+- Dashboard with wallet balance, quick actions and recent transactions
+- Send, Receive (address and QR code) and Activity. Past records from the retired Arvexa vault stay visible in Activity as read-only history; old Top Up and Cash Out links open Receive and Send
+- Circle Integration area: USDC on Arc status, native CCTP bridging into Arc from other chains, a Gateway unified USDC balance (kept separate from your wallet balance), and payment rails with payment tracking
 - CCTP bridging checks Circle's fee against your amount before your wallet is asked to sign anything. An amount too small to cover the fee is stopped with a clear message, and nothing is approved or burned
 - Transaction Guardian: every transaction is checked and simulated before your wallet opens, an identical transaction cannot be sent twice (even after a reload), and cross-chain transfers only show Completed after the destination result is read back. See [docs/guardian.md](docs/guardian.md)
 - Swap screen that stays disabled ("Swap liquidity is not configured") until a verified provider is registered
@@ -57,7 +57,7 @@ The app is a static build with path routes. Host it with a fallback that serves 
 
 Copy `.env.example` to `.env`. All values are public and shipped to the browser.
 
-- `VITE_ARVEXA_CONTRACT_ADDRESS`: address of the deployed Arvexa contract. Leave empty until deployed; the app shows "Contract not configured" and disables the vault.
+- `VITE_ARVEXA_CONTRACT_ADDRESS`: optional. The address of the retired Arvexa vault contract. It is used only to show past vault records in Activity and to stop USDC being sent straight to that contract. Leave it empty if you never deployed one.
 - `VITE_ARVEXA_DEPLOY_BLOCK`: optional block the contract was deployed at.
 - `VITE_ARC_RPC_URL`: optional https RPC override for Arc Mainnet.
 - `VITE_CIRCLE_CCTP_ENABLED`, `VITE_CIRCLE_GATEWAY_ENABLED`: optional, turn CCTP bridging or Gateway on or off (default on).

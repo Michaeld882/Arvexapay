@@ -138,7 +138,8 @@ let _windowCount = 0;
 let _dropped = 0;
 
 function send(entry: ConsoleLogEntry): void {
-  if (!_parentOrigin) return;
+  // Production builds never forward logs to a parent frame: a page that embeds the app must not receive them.
+  if (!DEV || !_parentOrigin) return;
   try {
     window.parent.postMessage({ type: MESSAGE_TYPE, entry }, _parentOrigin);
   } catch {

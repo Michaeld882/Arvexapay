@@ -4,7 +4,7 @@ import { CIRCLE_CONFIG } from '@/circle/config'
 import type { PaymentRail, PaymentRecord, RailReadiness } from '@/circle/payments/types'
 import { useLocalTxs, type LocalTx } from '@/lib/txLog'
 
-/** Native USDC on Arc: Send and vault withdrawals use the real Circle-issued USDC contract and settle onchain. */
+/** Native USDC on Arc: Send uses the real Circle-issued USDC contract and settle onchain. */
 export const arcUsdcRail: PaymentRail = {
   id: 'arc-usdc',
   label: 'USDC on Arc',
@@ -65,7 +65,7 @@ export function toPaymentRecord(tx: LocalTx): PaymentRecord {
   }
 }
 
-/** Payments (sends and vault withdrawals) made from this browser for the connected wallet. */
+/** Payments (sends, and past vault withdrawals) made from this browser for the connected wallet. */
 export function usePayments(address: string | undefined): PaymentRecord[] {
   const txs = useLocalTxs(address)
   return useMemo(

@@ -74,7 +74,7 @@ describe('payments hub and dashboard', () => {
     const actions: Array<[string, string]> = [['Send', '/send'], ['Receive', '/receive'], ['ScanFlow', '/scan'], ['Split payment', '/payments/split'], ['Payment link', '/payments/links'], ['Invoice', '/payments/invoices'], ['Request payment', '/payments/requests'], ['PayHub', '/payments/merchant']]
     const quick = within(document.querySelector('section[aria-label="Quick actions"]') as HTMLElement)
     for (const [name, href] of actions) expect(quick.getByRole('link', { name }).getAttribute('href'), name).toBe(href)
-    for (const href of ['/deposit', '/withdraw', '/swap', '/activity', '/payments']) expect(document.querySelector(`nav[aria-label="More"] a[href="${href}"]`) !== null, href).toBe(true)
+    for (const href of ['/swap', '/activity', '/payments']) expect(document.querySelector(`nav[aria-label="More"] a[href="${href}"]`) !== null, href).toBe(true)
     await screen.findByText('Payment insights', {}, { timeout: TIMEOUT })
     const text = document.body.textContent ?? ''
     const order = ['Wallet balance', 'Payment overview', 'Pending requests and invoices', 'Recent transactions', 'Payment insights'].map((heading) => text.indexOf(heading))

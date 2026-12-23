@@ -1,5 +1,5 @@
-import { isAddressEqual, maxUint256, type Address } from 'viem'
-import { ARC_CHAIN_ID, ARVEXA_ADDRESS, USDC } from '@/chain'
+import { isAddressEqual, type Address } from 'viem'
+import { ARC_CHAIN_ID, USDC } from '@/chain'
 import type { TxPlan } from '@/lib/plan'
 import { checkRecipient } from '@/lib/validate'
 import { formatUsdcDisplay } from '@/lib/format'
@@ -31,7 +31,7 @@ export function checkChain(walletChainId: number | undefined): CheckResult {
   return ok('chain', 'Network', `Arc Mainnet (chain ${ARC_CHAIN_ID})`)
 }
 
-/** The contract the transaction goes to must be USDC or the configured Arvexa vault, nothing else. */
+/** The contract the transaction goes to must be USDC (or, for a swap, the verified swap contracts), nothing else. */
 export function checkTarget(plan: TxPlan): CheckResult {
   if (isSwapGuard(plan)) return swapTargetCheck(plan)
   const { call } = plan
@@ -40,7 +40,6 @@ export function checkTarget(plan: TxPlan): CheckResult {
     return fail('target', 'Contract address', 'This transaction type is not allowed.', `raw call to ${call.to}`)
   }
   if (isAddressEqual(call.address, USDC.address)) return ok('target', 'Contract address', 'USDC on Arc')
-  if (ARVEXA_ADDRESS && isAddressEqual(call.address, ARVEXA_ADDRESS)) return ok('target', 'Contract address', 'Arvexa vault')
   return fail('target', 'Contract address', 'This transaction goes to an address Arvexa does not recognise, so it was blocked.', `target ${call.address}`)
 }
 
@@ -73,29 +72,12 @@ export function checkCalldata(plan: TxPlan, nowMs: number = Date.now()): CheckRe
       if (amount !== plan.amount) return mismatch(`transfer amount ${String(amount)} is not the reviewed amount ${plan.amount}`)
       return ok('calldata', label)
     }
-    case 'approve': {
-      const [spender, amount] = args as [Address, bigint]
-      if (!ARVEXA_ADDRESS || !isAddressEqual(spender, ARVEXA_ADDRESS)) return fail('approval', 'Approval', 'This approval is for an address that is not the Arvexa vault, so it was blocked.', `spender ${String(spender)}`)
-      if (amount === maxUint256) return fail('approval', 'Approval', 'Unlimited approvals are not allowed. Approve only the amount you are using.')
-      if (amount !== plan.amount) return mismatch(`approve amount ${String(amount)} is not the reviewed amount ${plan.amount}`)
-      return ok('calldata', label)
-    }
-    case 'deposit': {
-      const [amount] = args as [bigint]
-      return amount === plan.amount ? ok('calldata', label) : mismatch(`deposit amount ${String(amount)} is not the reviewed amount ${plan.amount}`)
-    }
-    case 'withdraw': {
-      const [to, amount] = args as [Address, bigint]
-      if (!plan.to || !isAddressEqual(to, plan.to)) return mismatch(`withdraw recipient ${String(to)} is not the reviewed recipient`)
-      if (amount !== plan.amount) return mismatch(`withdraw amount ${String(amount)} is not the reviewed amount ${plan.amount}`)
-      return ok('calldata', label)
-    }
     default:
       return fail('calldata', label, 'This transaction calls a function Arvexa does not recognise, so it was blocked.', `function ${call.functionName}`)
   }
 }
 
-/** The recipient, when the plan has one: a valid, non-zero address that is not the USDC token or the vault. */
+/** The recipient, when the plan has one: a valid, non-zero address that is not the USDC token or the retired vault contract. */
 export function checkRecipientOf(plan: TxPlan, account: Address | undefined): CheckResult {
   if (!plan.to) return skipped('recipient', 'Recipient')
   const result = checkRecipient(plan.to, { blockVault: true })
@@ -106,21 +88,14 @@ export function checkRecipientOf(plan: TxPlan, account: Address | undefined): Ch
 
 /** USDC that leaves the wallet in this transaction. */
 export function usdcOutflow(plan: TxPlan): bigint {
-  return plan.usdcOutflow ?? (plan.kind === 'send' || plan.kind === 'deposit' ? plan.amount : 0n)
+  return plan.usdcOutflow ?? (plan.kind === 'send' ? plan.amount : 0n)
 }
 
-/** Enough funds for the amount: the wallet for sends and top ups, the vault balance for a vault cash out. */
-export function checkBalance(plan: TxPlan, wallet: bigint | undefined, vault: bigint | undefined, spendToken?: bigint): CheckResult {
+/** Enough funds for the amount: the wallet USDC balance, or the token being sold in a swap. */
+export function checkBalance(plan: TxPlan, wallet: bigint | undefined, spendToken?: bigint): CheckResult {
   const label = 'Balance'
   if (plan.guard?.type === 'swap' && spendToken !== undefined) {
     return spendToken >= plan.guard.amountIn ? ok('balance', label, 'Enough of the token you are paying with') : fail('balance', label, 'Your balance of the token you are paying with is lower than this amount.')
-  }
-  const vaultCashOut = plan.kind === 'withdraw' && plan.call.type === 'contract' && plan.call.functionName === 'withdraw'
-  if (vaultCashOut) {
-    if (vault === undefined) return skipped('balance', label, 'Your vault balance could not be read.')
-    return vault >= plan.amount
-      ? ok('balance', label, `Vault ${formatUsdcDisplay(vault)} USDC`)
-      : fail('balance', label, `Your vault balance (${formatUsdcDisplay(vault)} USDC) is lower than this amount.`)
   }
   const outflow = usdcOutflow(plan)
   if (outflow === 0n) return skipped('balance', label, 'No USDC leaves your wallet in this transaction.')
@@ -155,25 +130,12 @@ export function checkFeeVsAmount(plan: TxPlan, feeUsdc: bigint | undefined): Che
   return ok('fee', 'Fee vs amount')
 }
 
-/** A top up needs enough allowance; an approval that is already in place is flagged as unnecessary. */
+/** A swap approval that is already in place is flagged as unnecessary. */
 export function checkAllowance(plan: TxPlan, allowance: bigint | undefined): CheckResult {
   const label = 'Approval'
   if (plan.guard?.type === 'swap-approve') {
     if (allowance === undefined) return skipped('allowance', label)
     return allowance >= plan.amount ? warn('allowance', label, 'Permit2 is already approved for this amount. This approval is not needed.') : ok('allowance', label, 'Approving exactly the swap amount for Permit2')
-  }
-  const fn = plan.call.type === 'contract' ? plan.call.functionName : undefined
-  if (fn === 'deposit') {
-    if (allowance === undefined) return skipped('allowance', label, 'The current approval could not be read.')
-    return allowance >= plan.amount
-      ? ok('allowance', label, 'USDC is approved for this amount')
-      : fail('allowance', label, 'USDC is not approved for this amount yet. Approve it first, then top up.')
-  }
-  if (fn === 'approve') {
-    if (allowance === undefined) return skipped('allowance', label)
-    return allowance >= plan.amount
-      ? warn('allowance', label, `You already approved ${formatUsdcDisplay(allowance)} USDC for Arvexa. This approval is not needed.`)
-      : ok('allowance', label, 'Approving this amount for the Arvexa vault only')
   }
   return skipped('allowance', label)
 }
@@ -185,13 +147,6 @@ export function checkPending(counts: { latest: number; pending: number } | undef
   return waiting > 0
     ? warn('nonce', 'Pending transactions', `${waiting} earlier transaction${waiting === 1 ? ' from this wallet is' : 's from this wallet are'} still pending. This one will wait behind ${waiting === 1 ? 'it' : 'them'}.`)
     : ok('nonce', 'Pending transactions', 'None')
-}
-
-/** The vault can refuse deposits while paused. */
-export function checkPaused(plan: TxPlan, paused: boolean | undefined): CheckResult {
-  const fn = plan.call.type === 'contract' ? plan.call.functionName : undefined
-  if (fn !== 'deposit' || paused === undefined) return skipped('paused', 'Vault status')
-  return paused ? fail('paused', 'Vault status', 'Top-ups are paused by the contract owner.') : ok('paused', 'Vault status')
 }
 
 /** A stable identity for "the same transaction": who, where, what, how much. Used by the lock and the registry. */

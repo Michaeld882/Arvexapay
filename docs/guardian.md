@@ -6,7 +6,7 @@ A safety layer that runs before, during and after every transaction Arvexa asks 
 
 | Flow | Where | Guardian |
 | --- | --- | --- |
-| Send, Pay link, split, request, Cash Out (wallet and vault), Top Up (vault), USDC approval | shared transaction screen (`src/hooks/useTxFlow.ts`) | pre-flight checks, exact-call simulation, lock, registry, receipt tracking |
+| Send, Pay link, split, request, swap approvals | shared transaction screen (`src/hooks/useTxFlow.ts`) | pre-flight checks, exact-call simulation, lock, registry, receipt tracking |
 | Swap and its two approvals | same screen, plans marked with a guard (`src/lib/swapPlan.ts`) | verified router and tokens, calldata, slippage, minimum received, quote age, price impact, provider verification |
 | CCTP bridge | `src/circle/cctp.ts`, `src/pages/CircleBridge.tsx` | route and domains, token, fee below amount, balance, gas, burn simulation, duplicate protection, five-stage tracker |
 | Circle Gateway top up and spend | `src/circle/gateway.ts`, `src/pages/CircleGateway.tsx` | route, token, balance, gas, USDC fees below amount, estimate, duplicate protection |

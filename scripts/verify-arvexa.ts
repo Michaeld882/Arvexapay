@@ -37,7 +37,7 @@ function verifyAbi() {
     check(`frontend ${item.type} ${signature(item)} exists in contract`, Boolean(match) && sameMutability)
   }
   const used = ['deposit', 'withdraw', 'balanceOf', 'paused', 'USDC', 'Deposited', 'Withdrawn']
-  for (const name of used) check(`app uses ${name}`, arvexaAbi.some((item) => 'name' in item && item.name === name))
+  for (const name of used) check(`ABI lists ${name}`, arvexaAbi.some((item) => 'name' in item && item.name === name))
 }
 
 async function verifyDeployment() {

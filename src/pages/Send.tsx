@@ -79,10 +79,14 @@ function SendForm({ address }: { address: Address }) {
   // A scanned payment that already has an amount lands on the review screen. This only opens the review: the
   // wallet is asked to sign only after the person confirms there, and only once the normal checks pass.
   const autoOpened = useRef(false)
+  const reviewNow = useRef(review)
+  useEffect(() => {
+    reviewNow.current = review
+  })
   useEffect(() => {
     if (!prefill.review || autoOpened.current || !ready || flow.isBusy) return
     autoOpened.current = true
-    review()
+    reviewNow.current()
   }, [prefill.review, ready, flow.isBusy])
 
   return (

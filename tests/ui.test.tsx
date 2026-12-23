@@ -156,31 +156,43 @@ describe('send flow', () => {
 })
 
 describe('configuration states', () => {
-  test('swap needs a verified provider and a live quote; deposit vault and withdraw never pretend to be configured', async () => {
+  test('swap needs a verified provider and a live quote and never pretends to be configured', async () => {
     await open('/swap', { chainId: ARC_CHAIN_ID })
-    const first = mount()
+    mount()
     // A verified provider is registered, so the real swap form appears once its contracts check out on Arc Mainnet.
     // With no amount there is no quote, so nothing can be reviewed or signed.
     const review = (await screen.findByRole('button', { name: 'Review swap' }, { timeout: TIMEOUT })) as HTMLButtonElement
     expect(review.disabled).toBe(true)
     expect(screen.queryByText('Swap liquidity is not configured')).toBeNull()
+  }, TIMEOUT * 2)
+})
+
+describe('retired vault screens', () => {
+  test('the old Top Up and Cash Out links open Receive and Send, and no vault option is shown anywhere', async () => {
+    await open('/withdraw', { chainId: ARC_CHAIN_ID })
+    const first = mount()
+    await waitFor(() => expect(window.location.pathname).toBe('/send'), { timeout: TIMEOUT })
+    expect(await screen.findByRole('button', { name: 'Review send' }, { timeout: TIMEOUT })).toBeTruthy()
+    expect(screen.queryByText(/vault/i)).toBeNull()
     first.unmount()
 
-    // No vault contract is configured, so no vault option and no configuration warning is shown to the user.
-    window.history.pushState({}, '', '/withdraw')
-    const second = mount()
-    const withdraw = (await screen.findByRole('button', { name: 'Review cash out' }, { timeout: TIMEOUT })) as HTMLButtonElement
-    expect(withdraw.disabled).toBe(true)
-    expect(screen.queryByText('Contract not configured')).toBeNull()
-    expect(screen.queryByRole('radiogroup', { name: 'Cash out from' })).toBeNull()
-    second.unmount()
-
     window.history.pushState({}, '', '/deposit')
-    mount()
-    expect(await screen.findByText('Fund your wallet', {}, { timeout: TIMEOUT })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Review top up' })).toBeNull()
-    expect(screen.queryByText('Contract not configured')).toBeNull()
+    const second = mount()
+    await waitFor(() => expect(window.location.pathname).toBe('/receive'), { timeout: TIMEOUT })
+    expect(screen.queryByRole('button', { name: /review top up/i })).toBeNull()
+    expect(screen.queryByText(/vault/i)).toBeNull()
+    second.unmount()
   }, TIMEOUT * 3)
+
+  test('the menu and the dashboard list no Top Up or Cash Out, and Settings has no contract section', async () => {
+    await open('/settings', { chainId: ARC_CHAIN_ID })
+    mount()
+    await screen.findByText('Swap provider', {}, { timeout: TIMEOUT })
+    expect(screen.queryByText('Arvexa contract')).toBeNull()
+    expect(document.querySelector('a[href="/deposit"], a[href="/withdraw"]')).toBeNull()
+    expect(screen.queryByText('Top Up')).toBeNull()
+    expect(screen.queryByText('Cash Out')).toBeNull()
+  }, TIMEOUT * 2)
 })
 
 describe('receive and theme', () => {
@@ -225,7 +237,8 @@ describe('RPC failures', () => {
       await open('/', { chainId: ARC_CHAIN_ID })
       mount()
       expect(await screen.findByText('Could not load balances', {}, { timeout: TIMEOUT })).toBeTruthy()
-      expect(screen.getByText(/RPC is not responding/)).toBeTruthy()
+      // Several sections (balance, overview, activity) report the same dead RPC, so more than one message is expected.
+      expect(screen.getAllByText(/RPC is not responding/).length).toBeGreaterThan(0)
       expect(screen.queryByText('0.00')).toBeNull()
       // Other queries (activity) are still finishing their bounded retries. Wait until traffic stops.
       let settled = -1
@@ -290,7 +303,7 @@ describe('live activity and request budget', () => {
 describe('back navigation and logo', () => {
   test('every secondary page has Back, and a directly opened page falls back to the dashboard', async () => {
     await open('/send', { chainId: ARC_CHAIN_ID })
-    for (const path of ['/send', '/receive', '/swap', '/deposit', '/withdraw', '/activity', '/settings']) {
+    for (const path of ['/send', '/receive', '/swap', '/activity', '/settings']) {
       window.history.replaceState({}, '', path)
       const view = mount()
       const back = await screen.findByRole('button', { name: 'Go back' })
@@ -443,7 +456,7 @@ describe('wallet balance display', () => {
 
 describe('no platform attribution', () => {
   test('no "Built with" badge, watermark or studio link renders on any page', async () => {
-    for (const path of ['/', '/send', '/receive', '/swap', '/deposit', '/withdraw', '/activity', '/settings']) {
+    for (const path of ['/', '/send', '/receive', '/swap', '/activity', '/settings']) {
       window.history.replaceState({}, '', path)
       const view = mount()
       await screen.findAllByRole('img', { name: 'Arvexa' })

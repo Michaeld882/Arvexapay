@@ -1,11 +1,10 @@
 import type { ReactNode } from 'react'
 import { useDisconnect } from 'wagmi'
 import { Moon, Sun } from 'lucide-react'
-import { ARC_RPC_URL, ARVEXA_ADDRESS } from '@/chain'
+import { ARC_RPC_URL } from '@/chain'
 import { Logo } from '@/components/Logo'
 import { NetworkInfo } from '@/components/NetworkInfo'
 import { Button, Card, CopyButton, PageHeader, Row, cx } from '@/components/ui'
-import { VaultSummary } from '@/components/VaultStatus'
 import { WalletButton } from '@/components/WalletButton'
 import { useWallet } from '@/hooks/useWallet'
 import { SWAP_CONFIGURED, SWAP_PROVIDER } from '@/swap-config'
@@ -77,15 +76,6 @@ export default function Settings() {
               <span className="mono text-xs">{new URL(ARC_RPC_URL).host}</span>
             </Row>
           </dl>
-        </Section>
-
-        <Section title="Arvexa contract">
-          <VaultSummary />
-          {!ARVEXA_ADDRESS && (
-            <p className="mt-3 text-xs text-muted">
-              Configuration point: <span className="mono">VITE_ARVEXA_CONTRACT_ADDRESS</span> in <span className="mono">.env</span>. Restart the dev server or rebuild after changing it.
-            </p>
-          )}
         </Section>
 
         <Section title="Swap provider">

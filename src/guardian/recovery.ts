@@ -40,7 +40,7 @@ export interface RecoveredSubmission {
 }
 
 /**
- * Settles direct wallet transactions (Send, Cash Out, Top Up, approvals, swaps) that were submitted before the
+ * Settles direct wallet transactions (Send, approvals, swaps) that were submitted before the
  * reload. The receipt is read from the chain and compared with what the submission was expected to produce, which
  * was stored when it was handed to the wallet. A successful receipt is CONFIRMED; it becomes VERIFIED only when the
  * expected result is in it. A transaction that has no stored expectation stays CONFIRMED, never VERIFIED.

@@ -18,9 +18,7 @@ import { ExternalTx, FeeRows } from '@/circle/ui'
 import { ConnectGate } from '@/components/ConnectGate'
 import { AmountInput } from '@/components/Inputs'
 import { Banner, Button, Card, PageHeader, Row, Skeleton, cx } from '@/components/ui'
-import { VAULT_LABEL } from '@/components/VaultStatus'
 import { useBalances } from '@/hooks/useBalances'
-import { useVault } from '@/hooks/useVault'
 import { classifyError } from '@/lib/errors'
 import { formatTimestamp, formatUsdcDisplay } from '@/lib/format'
 import { checkAmount } from '@/lib/validate'
@@ -37,11 +35,10 @@ function toRaw(value: string | undefined): bigint | undefined {
   }
 }
 
-/** Three separate places USDC can be. They are shown side by side and never added together. */
+/** Separate places USDC can be. They are shown side by side and never added together. */
 function BalanceCard({ address }: { address: Address }) {
   const gateway = useGatewayBalance(address)
   const balances = useBalances(address)
-  const { vault } = useVault()
   const total = toRaw(gateway.data?.total)
   return (
     <Card className="space-y-4">
@@ -91,9 +88,6 @@ function BalanceCard({ address }: { address: Address }) {
         <p className="pt-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-subtle">Not in Gateway</p>
         <dl className="divide-y divide-line">
           <Row label="Wallet USDC on Arc">{balances.walletRaw === undefined ? '—' : `${formatUsdcDisplay(balances.walletRaw)} USDC`}</Row>
-          <Row label="Arvexa vault">
-            {balances.vaultReady ? (balances.vaultRaw === undefined ? '—' : `${formatUsdcDisplay(balances.vaultRaw)} USDC`) : <span className="text-muted">{VAULT_LABEL[vault.state]}</span>}
-          </Row>
         </dl>
       </div>
     </Card>

@@ -164,7 +164,8 @@ const _parentOrigin: string | null = (() => {
 })();
 
 function emit(event: TraceEvent): void {
-  if (!_parentOrigin) return;
+  // Production builds never forward trace events (addresses, transactions) to a parent frame.
+  if (!DEV || !_parentOrigin) return;
   try {
     window.parent.postMessage({ type: 'studio-trace-event', event }, _parentOrigin);
   } catch {

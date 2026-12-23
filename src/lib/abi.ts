@@ -1,6 +1,9 @@
 import { parseAbi } from 'viem'
 
-/** ABI of contracts/Arvexa.sol (only what the app uses, plus its custom errors). */
+/**
+ * ABI of contracts/Arvexa.sol, the retired vault. The app screens no longer call it; it is kept for the contract
+ * verification script and for reading past vault records.
+ */
 export const arvexaAbi = parseAbi([
   'function USDC() view returns (address)',
   'function balanceOf(address account) view returns (uint256)',

@@ -33,7 +33,7 @@ const mount = () =>
     </Providers>,
   )
 const go = (path: string) => act(() => navigate(path))
-const SECONDARY = ['/send', '/receive', '/scan', '/swap', '/deposit', '/withdraw', '/activity', '/settings', '/payments', '/payments/split', '/payments/links', '/payments/invoices', '/payments/requests', '/payments/merchant', '/payments/receipts', '/payments/customers', '/payments/reminders', '/payments/contacts', '/circle', '/circle/bridge', '/circle/gateway']
+const SECONDARY = ['/send', '/receive', '/scan', '/swap', '/activity', '/settings', '/payments', '/payments/split', '/payments/links', '/payments/invoices', '/payments/requests', '/payments/merchant', '/payments/receipts', '/payments/customers', '/payments/reminders', '/payments/contacts', '/circle', '/circle/bridge', '/circle/gateway']
 
 describe('every feature page', () => {
   test('opens at once with a visible Back button and a title, and Back returns to the Dashboard it came from', async () => {

@@ -4,8 +4,8 @@
  */
 import { GlobalRegistrator } from '@happy-dom/global-registrator'
 
-// The tests cover the app with no vault contract configured. Your deployed address lives in .env for the running app
-// and must not change what the tests expect, so it is cleared for the test process only.
+// Your retired vault address may live in .env for the running app (past vault records, and refusing sends to it). The
+// tests cover the app without it, so it is cleared for the test process only.
 process.env.VITE_ARVEXA_CONTRACT_ADDRESS = ''
 
 const nativeFetch = globalThis.fetch

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from 'bun:test'
-import { maxUint256, type Address, type Hex } from 'viem'
-import { ARC_CHAIN_ID, ARVEXA_ADDRESS, USDC } from '../src/chain'
-import { checkAllowance, checkBalance, checkCalldata, checkChain, checkDecimals, checkFeeVsAmount, checkGas, checkPaused, checkPending, checkRecipientOf, checkTarget, fingerprintOf } from '../src/guardian/checks'
+import type { Address, Hex } from 'viem'
+import { ARC_CHAIN_ID, USDC } from '../src/chain'
+import { checkAllowance, checkBalance, checkCalldata, checkChain, checkDecimals, checkFeeVsAmount, checkGas, checkPending, checkRecipientOf, checkTarget, fingerprintOf } from '../src/guardian/checks'
 import { beginSubmission, createTxLock, dropSubmission, findInFlightDuplicate, IN_FLIGHT_WINDOW_MS, SIGNING_WINDOW_MS, updateSubmission } from '../src/guardian/lock'
 import { runPreflight, type PreflightReads } from '../src/guardian/preflight'
 import { clearReadCache, dedupedRead, retryRead } from '../src/guardian/retry'
@@ -23,8 +23,6 @@ function reads(overrides: Partial<PreflightReads> = {}): PreflightReads & { call
     erc20Allowance: async () => 0n,
     tokenBalance: async () => 10n * ONE,
     verifySwapProvider: async () => undefined,
-    vaultBalance: async () => 10n * ONE,
-    vaultPaused: async () => false,
     estimateFee: async () => ({ gas: 21_000n, feeUsdc: FEE }),
     simulate: async () => undefined,
     txCounts: async () => ({ latest: 4, pending: 4 }),
@@ -194,25 +192,22 @@ describe('guardian checks: exact transaction data and token rules', () => {
     expect(checkCalldata(unknownFn).status).toBe('fail')
   })
 
-  test('a call to an address that is not USDC or the vault is blocked', () => {
+  test('a call to an address that is not USDC is blocked', () => {
     const plan = send()
     expect(checkTarget(plan).status).toBe('pass')
     expect(checkTarget({ ...plan, call: { ...plan.call, address: THEM } } as TxPlan).status).toBe('fail')
     expect(checkTarget({ ...plan, call: { type: 'raw', to: THEM, data: '0x', value: 0n } } as TxPlan).status).toBe('fail')
   })
 
-  test('approvals: unlimited and wrong-spender approvals are blocked', () => {
-    const approve = (spender: Address, amount: bigint, planAmount = amount): TxPlan =>
-      ({ ...send(), kind: 'approve', amount: planAmount, to: undefined, call: { type: 'contract', address: USDC.address, abi: [], functionName: 'approve', args: [spender, amount] } }) as TxPlan
+  test('a plain approval is blocked: only the guarded swap approvals are allowed', () => {
+    const approve = (spender: Address, amount: bigint): TxPlan =>
+      ({ ...send(), kind: 'approve', amount, to: undefined, call: { type: 'contract', address: USDC.address, abi: [], functionName: 'approve', args: [spender, amount] } }) as TxPlan
     expect(checkCalldata(approve(THEM, ONE)).status).toBe('fail')
-    if (ARVEXA_ADDRESS) {
-      expect(checkCalldata(approve(ARVEXA_ADDRESS, ONE)).status).toBe('pass')
-      expect(checkCalldata(approve(ARVEXA_ADDRESS, maxUint256, ONE)).status).toBe('fail')
-      expect(checkCalldata(approve(ARVEXA_ADDRESS, ONE, ONE + 1n)).status).toBe('fail')
-    } else {
-      // No vault is configured, so there is no spender the app would ever approve.
-      expect(checkCalldata(approve(THEM, ONE)).id).toBe('approval')
-    }
+    // The retired vault functions are no longer recognised either.
+    const deposit = { ...send(), kind: 'deposit', call: { type: 'contract', address: USDC.address, abi: [], functionName: 'deposit', args: [ONE] } } as TxPlan
+    expect(checkCalldata(deposit).status).toBe('fail')
+    const withdraw = { ...send(), kind: 'withdraw', call: { type: 'contract', address: USDC.address, abi: [], functionName: 'withdraw', args: [THEM, ONE] } } as TxPlan
+    expect(checkCalldata(withdraw).status).toBe('fail')
   })
 
   test('decimals: the token must report the 6 decimals the app assumes', () => {
@@ -221,29 +216,24 @@ describe('guardian checks: exact transaction data and token rules', () => {
     expect(checkDecimals(undefined).status).toBe('warn')
   })
 
-  test('allowance rules for a top up and for an approval that is already in place', () => {
-    const topUp = { ...send(), kind: 'deposit', call: { type: 'contract', address: USDC.address, abi: [], functionName: 'deposit', args: [ONE] } } as TxPlan
-    expect(checkAllowance(topUp, ONE - 1n).status).toBe('fail')
-    expect(checkAllowance(topUp, ONE).status).toBe('pass')
-    const approve = { ...send(), kind: 'approve', call: { type: 'contract', address: USDC.address, abi: [], functionName: 'approve', args: [THEM, ONE] } } as TxPlan
+  test('a swap approval that is already in place is flagged as unnecessary; other plans have no allowance rule', () => {
+    const approve = { ...send(), kind: 'approve', guard: { type: 'swap-approve', token: USDC.address, spender: THEM }, call: { type: 'contract', address: USDC.address, abi: [], functionName: 'approve', args: [THEM, ONE] } } as unknown as TxPlan
     expect(checkAllowance(approve, 2n * ONE).status).toBe('warn')
     expect(checkAllowance(approve, 0n).status).toBe('pass')
+    expect(checkAllowance(send(), ONE).status).toBe('skipped')
   })
 
   test('balances and gas are compared in 6-decimal base units, once, from one pool', () => {
     const plan = send(ONE)
-    expect(checkBalance(plan, ONE, undefined).status).toBe('pass')
-    expect(checkBalance(plan, ONE - 1n, undefined).status).toBe('fail')
+    expect(checkBalance(plan, ONE).status).toBe('pass')
+    expect(checkBalance(plan, ONE - 1n).status).toBe('fail')
     expect(checkGas(plan, ONE + FEE, FEE).status).toBe('pass')
     expect(checkGas(plan, ONE + FEE - 1n, FEE).status).toBe('fail')
     expect(checkFeeVsAmount(send(100n), FEE).status).toBe('warn')
     expect(checkFeeVsAmount(send(ONE), FEE).status).toBe('pass')
   })
 
-  test('vault pause, wrong chain and own-address recipient have their own results', () => {
-    const topUp = { ...send(), kind: 'deposit', call: { type: 'contract', address: USDC.address, abi: [], functionName: 'deposit', args: [ONE] } } as TxPlan
-    expect(checkPaused(topUp, true).status).toBe('fail')
-    expect(checkPaused(topUp, false).status).toBe('pass')
+  test('wrong chain and own-address recipient have their own results', () => {
     expect(checkChain(ARC_CHAIN_ID).status).toBe('pass')
     expect(checkChain(137).status).toBe('fail')
     expect(checkRecipientOf(send(ONE, ME), ME).status).toBe('warn')

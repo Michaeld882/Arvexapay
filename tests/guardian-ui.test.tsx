@@ -129,6 +129,20 @@ describe('guardian on the transaction screen', () => {
   }, TIMEOUT * 4)
 })
 
+describe('wallet account changes', () => {
+  test('switching the wallet account while a review is open closes it, so another account can never sign it', async () => {
+    const wallet = await openSend()
+    expect(await screen.findByText('Ready to sign', {}, { timeout: TIMEOUT })).toBeTruthy()
+    wallet.setAccount('0x4444444444444444444444444444444444444444')
+    // A single check after a pause: polling a role query against this large tree is slow and was the only heavy part.
+    await new Promise((resolve) => setTimeout(resolve, 2_500))
+    expect(screen.queryByRole('button', { name: 'Confirm and send' })).toBeNull()
+    expect(wallet.sendCount()).toBe(0)
+    expect(wallet.signCount()).toBe(0)
+    expect(readSubmissions(account)).toHaveLength(0)
+  }, TIMEOUT * 3)
+})
+
 describe('guardian after a reload', () => {
   const UNMINED = `0x${'ab'.repeat(32)}` as const
 

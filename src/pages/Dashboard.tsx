@@ -28,8 +28,6 @@ const ACTIONS: ReadonlyArray<{ to: string; label: string; full: string; icon: Lu
 ]
 
 const MORE: ReadonlyArray<{ to: string; label: string }> = [
-  { to: '/deposit', label: 'Top Up' },
-  { to: '/withdraw', label: 'Cash Out' },
   { to: '/swap', label: 'Swap' },
   { to: '/activity', label: 'Activity' },
   { to: MODULES.receipts.path, label: 'Receipts' },
@@ -114,7 +112,7 @@ function DashboardContent({ address }: { address: Address }) {
       <Card className="rise ambient lift-lg hero-card">
         <div className="flex items-start justify-between gap-3">
           <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted">
-            {balances.vaultReady ? 'Total available' : 'Wallet balance'}
+            Wallet balance
           </p>
           <div className="flex items-center gap-1.5">
             <span className="mono rounded-full bg-surface-muted px-2.5 py-1 text-[11px] text-ink-2" title={address}>
@@ -138,26 +136,10 @@ function DashboardContent({ address }: { address: Address }) {
         </div>
         <p className="mt-2 text-xs text-muted">{NETWORK_LABEL}</p>
         <SlowHint loading={balances.isLoading} onRetry={balances.refetch} />
-        {balances.vaultReady && (
-          <dl className="mt-4 flex flex-wrap gap-2" aria-label="Where your USDC is">
-            <div className="stat-pill rounded-full px-3 py-1.5 text-xs">
-              <dt className="inline text-muted">In wallet </dt>
-              <dd className="inline font-semibold tabular-nums text-ink">
-                {balances.walletRaw === undefined ? '—' : formatUsdcDisplay(balances.walletRaw)}
-              </dd>
-            </div>
-            <div className="stat-pill rounded-full px-3 py-1.5 text-xs">
-              <dt className="inline text-muted">In vault </dt>
-              <dd className="inline font-semibold tabular-nums text-ink">
-                {balances.vaultRaw === undefined ? '—' : formatUsdcDisplay(balances.vaultRaw)}
-              </dd>
-            </div>
-          </dl>
-        )}
         {balances.total === 0n && !balances.isError && (
           <p className="mt-4 rounded-2xl bg-accent-soft p-3 text-xs text-ink-2">
             No USDC on Arc Mainnet at this address yet. USDC on other networks is not counted.{' '}
-            <Link to="/deposit" className="font-semibold text-accent-hover hover:underline">
+            <Link to="/receive" className="font-semibold text-accent-hover hover:underline">
               Add funds
             </Link>
           </p>
@@ -177,7 +159,7 @@ function DashboardContent({ address }: { address: Address }) {
             </Button>
           }
         >
-          {classifyError(balances.wallet.error ?? balances.vault.error).message} No balance is shown until it loads.
+          {classifyError(balances.wallet.error).message} No balance is shown until it loads.
         </Banner>
       )}
 

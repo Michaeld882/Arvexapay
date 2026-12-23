@@ -92,7 +92,7 @@ export function FeatureExplorer() {
         ))}
       </ul>
       <p className="mt-4 px-1 text-xs text-[#8da2c2]" data-testid="ob-also">
-        Also in the app: Swap, Top Up, Cash Out, Bridge &amp; Gateway, and your Activity.
+        Also in the app: Swap, Bridge &amp; Gateway, and your Activity.
       </p>
     </section>
   )

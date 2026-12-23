@@ -1,11 +1,12 @@
 /**
- * Single source of truth for Arc Mainnet and the Arvexa contract.
+ * Single source of truth for Arc Mainnet and the retired Arvexa vault contract.
  *
  * Every chain ID, RPC URL, explorer URL, USDC address and contract address used
  * anywhere in the app is read from this file. Nothing else defines them.
  *
- * Deployed contract address: set VITE_ARVEXA_CONTRACT_ADDRESS in `.env`
- * (see `.env.example`). Leave it unset until the contract is deployed.
+ * The vault feature has been removed from the app. The deployed contract stays on Arc Mainnet untouched, and its
+ * address (VITE_ARVEXA_CONTRACT_ADDRESS in `.env`, optional) is now used for two read-only purposes only: showing past
+ * vault records in Activity, and refusing to send USDC straight to that contract, where it could not be recovered.
  */
 
 import { defineChain, getAddress, isAddress, zeroAddress, type Address } from 'viem'
@@ -72,7 +73,7 @@ function readContractConfig(): ContractConfig {
 export const ARVEXA = readContractConfig()
 export const ARVEXA_ADDRESS: Address | undefined = ARVEXA.status === 'configured' ? ARVEXA.address : undefined
 
-/** Optional lower bound for vault log scans (the block the contract was deployed at). */
+/** Optional lower bound for past-vault log scans (the block the contract was deployed at). */
 function readDeployBlock(): bigint | undefined {
   const raw = (import.meta.env.VITE_ARVEXA_DEPLOY_BLOCK as string | undefined)?.trim()
   return raw && /^\d+$/.test(raw) ? BigInt(raw) : undefined

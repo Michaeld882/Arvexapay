@@ -1,5 +1,7 @@
 # Arvexa security, RPC and test review
 
+> Update: the vault was removed from the app. The contract reviewed here remains deployed and unchanged. The app now only reads its past events (Activity) and refuses to send USDC to it directly.
+
 Scope: `contracts/Arvexa.sol` and the Arvexa web app. Arc Studio's review is best-effort and is not a substitute for an independent professional audit before real funds are used.
 
 ## Contract summary

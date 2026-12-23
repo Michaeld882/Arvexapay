@@ -8,21 +8,20 @@ import { useActivity } from '@/hooks/useActivity'
 import type { ActivityKind } from '@/lib/activity'
 import { classifyError } from '@/lib/errors'
 
-type Filter = 'all' | Exclude<ActivityKind, 'approve'>
+type Filter = 'all' | 'vault' | Exclude<ActivityKind, 'approve' | 'deposit' | 'withdraw'>
 
 const FILTERS: ReadonlyArray<{ id: Filter; label: string }> = [
   { id: 'all', label: 'All' },
   { id: 'send', label: 'Send' },
   { id: 'receive', label: 'Receive' },
-  { id: 'deposit', label: 'Top Up' },
-  { id: 'withdraw', label: 'Cash Out' },
   { id: 'swap', label: 'Swap' },
+  { id: 'vault', label: 'Past vault' },
 ]
 
 function ActivityContent({ address }: { address: Address }) {
   const activity = useActivity(address)
   const [filter, setFilter] = useState<Filter>('all')
-  const visible = useMemo(() => (filter === 'all' ? activity.items : activity.items.filter((item) => item.kind === filter)), [activity.items, filter])
+  const visible = useMemo(() => (filter === 'all' ? activity.items : activity.items.filter((item) => (filter === 'vault' ? item.kind === 'deposit' || item.kind === 'withdraw' : item.kind === filter))), [activity.items, filter])
 
   return (
     <div className="space-y-4">
@@ -87,7 +86,7 @@ function ActivityContent({ address }: { address: Address }) {
       {activity.hasWindowData && (
         <div className="flex flex-col items-center gap-2 text-center">
           <p className="text-xs text-muted">
-            Scanned blocks {activity.oldestScannedBlock?.toString()} to {activity.headBlock?.toString()}. Showing confirmed USDC transfers and Arvexa vault events.
+            Scanned blocks {activity.oldestScannedBlock?.toString()} to {activity.headBlock?.toString()}. Showing confirmed USDC transfers, plus past Arvexa vault records (read-only).
           </p>
           {activity.hasMore ? (
             <Button variant="secondary" loading={activity.isFetchingMore} onClick={activity.loadMore}>

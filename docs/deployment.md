@@ -1,5 +1,7 @@
 # Arvexa deployment guide (Arc Mainnet)
 
+> The vault feature has been removed from the app, so the app no longer uses the contract described here for Top Up or Cash Out. A deployed contract stays on Arc Mainnet untouched. Its address is optional in the app and is used only to show past vault records in Activity and to refuse direct sends to it. The steps below are kept as a record of how the contract was deployed and verified.
+
 Arc Mainnet moves real USDC and transactions are irreversible. Arc Studio does not deploy to, sign for, or fund mainnet. You deploy and operate everything below yourself, from your own wallet. Rehearse on Arc Testnet first and get an independent professional audit before real funds are used.
 
 ## 1. Arc Mainnet configuration
